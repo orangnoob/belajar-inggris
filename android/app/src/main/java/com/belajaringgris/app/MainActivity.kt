@@ -17,7 +17,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.core.app.ActivityCompat
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
@@ -27,6 +27,17 @@ class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var assetLoader: WebViewAssetLoader
     private var pendingMicRequest: PermissionRequest? = null
+
+    private val micPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val request = pendingMicRequest
+            pendingMicRequest = null
+            if (granted) {
+                request?.grant(arrayOf<String>(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+            } else {
+                request?.deny()
+            }
+        }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,15 +80,11 @@ class MainActivity : ComponentActivity() {
                     if (ContextCompat.checkSelfPermission(
                             this@MainActivity, Manifest.permission.RECORD_AUDIO
                         ) == PackageManager.PERMISSION_GRANTED) {
-                        request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                        request.grant(arrayOf<String>(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
                     } else {
                         pendingMicRequest?.deny()
                         pendingMicRequest = request
-                        ActivityCompat.requestPermissions(
-                            this@MainActivity,
-                            arrayOf(Manifest.permission.RECORD_AUDIO),
-                            REQUEST_MIC_PERMISSION
-                        )
+                        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                     }
                 }
 
@@ -102,19 +109,11 @@ class MainActivity : ComponentActivity() {
                     val uri = request?.url ?: return false
                     if (uri.host == "appassets.androidplatform.net") return false
                     val scheme = uri.scheme?.lowercase() ?: return false
-                    if (scheme == "https" || scheme == "http") {
-                        return try {
-                            startActivity(Intent(Intent.ACTION_VIEW, uri))
-                            true
-                        } catch (_: Exception) {
-                            false
-                        }
-                    }
                     return try {
                         startActivity(Intent(Intent.ACTION_VIEW, uri))
                         true
                     } catch (_: Exception) {
-                        true
+                        scheme != "https" && scheme != "http"
                     }
                 }
             }
@@ -132,24 +131,6 @@ class MainActivity : ComponentActivity() {
                 if (::webView.isInitialized && webView.canGoBack()) webView.goBack() else finish()
             }
         })
-    }
-
-    @Deprecated("Deprecated in Android API; retained for compatibility with the permission callback")
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_MIC_PERMISSION) {
-            val request = pendingMicRequest
-            pendingMicRequest = null
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                request?.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
-            } else {
-                request?.deny()
-            }
-        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -178,9 +159,5 @@ class MainActivity : ComponentActivity() {
             destroy()
         }
         super.onDestroy()
-    }
-
-    companion object {
-        private const val REQUEST_MIC_PERMISSION = 4102
     }
 }
