@@ -24,8 +24,8 @@ android {
 
     buildTypes {
         release {
-            // Matches KeepLife: installable CI release signed with the debug key.
-            // Configure a private release keystore before Play Store distribution.
+            // Same installable CI signing approach as KeepLife.
+            // Replace with a private persistent keystore before Play Store publication.
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
         }
@@ -36,4 +36,5 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.activity:activity-ktx:1.10.0")
+    implementation("androidx.webkit:webkit:1.12.1")
 }
